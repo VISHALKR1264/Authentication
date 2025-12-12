@@ -5,7 +5,10 @@ import in.baalaji.authify.io.ProfileRequest;
 import in.baalaji.authify.io.ProfileResponse;
 import in.baalaji.authify.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.UUID;
 
@@ -16,6 +19,7 @@ import java.util.UUID;
 public class ProfileServiceImpl implements ProfileService {
 
     private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
     @Override
     public ProfileResponse createProfile(ProfileRequest request) {
         //Convert req obj to entity obj
@@ -27,12 +31,15 @@ public class ProfileServiceImpl implements ProfileService {
 
         UserEntity newProfile = convertToUserEntity(request);
 
+        if(!userRepository.existsByEmail(request.getEmail()))
+        {
+            newProfile = userRepository.save(newProfile);
 
-        newProfile = userRepository.save(newProfile);
-
-        //Convert to Private Response
-        //Convert Entity → Response DTO
-        return convertToProfileResponse(newProfile);
+            //Convert to Private Response
+            //Convert Entity → Response DTO
+            return convertToProfileResponse(newProfile);
+        }
+        throw new ResponseStatusException(HttpStatus.CONFLICT,"Email Already Exists");
     }
 
     private ProfileResponse convertToProfileResponse(UserEntity newProfile) {
@@ -49,7 +56,7 @@ public class ProfileServiceImpl implements ProfileService {
                 .email(request.getEmail())
                 .userId(UUID.randomUUID().toString())
                 .name(request.getName())
-                .password(request.getPassword()) // you will hash later
+                .password(passwordEncoder.encode(request.getPassword())) // you will hash later
                 .isAccountVerified(false)
                 .resetOtpExpireAt(0L)
                 .verifyOtp(null)
